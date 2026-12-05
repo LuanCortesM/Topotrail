@@ -656,9 +656,9 @@ does it. Participation is governed by the
 
 Every release is archived on Zenodo. Cite the version you used:
 
-> Maciel, L. S. C. (2026). *TopoTrail: a QGIS plugin for DEM-based topographic
-> suitability and least-cost route planning* (version 1.5.5) [Computer
-> software]. Zenodo. https://doi.org/10.5281/zenodo.23713268
+> Maciel, L. S. C. (2026). *TopoTrail: a QGIS plugin for terrain-based field
+> survey planning and topographic coverage assessment* (version 1.6.0)
+> [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24879084
 
 The concept DOI
 [10.5281/zenodo.20295565](https://doi.org/10.5281/zenodo.20295565) always
@@ -669,11 +669,11 @@ the sidebar.
 ```bibtex
 @software{maciel_topotrail_2026,
   author    = {Maciel, Luan da Silva Cortes},
-  title     = {TopoTrail: a QGIS plugin for DEM-based topographic suitability and least-cost route planning},
-  version   = {1.5.5},
+  title     = {TopoTrail: a QGIS plugin for terrain-based field survey planning and topographic coverage assessment},
+  version   = {1.6.0},
   year      = {2026},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.23713268},
+  doi       = {10.5281/zenodo.24879084},
   url       = {https://github.com/LuanCortesM/Topotrail}
 }
 ```
