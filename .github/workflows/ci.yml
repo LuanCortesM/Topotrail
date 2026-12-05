@@ -12,7 +12,8 @@ permissions:
 jobs:
   checks:
     name: Lint and unit tests (Python ${{ matrix.python-version }}${{ !matrix.scipy && ', no SciPy' || '' }})
-    runs-on: ubuntu-latest
+    # ubuntu-latest passou a 26.04, sem Python 3.9 no setup-python (05/12/2026)
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
