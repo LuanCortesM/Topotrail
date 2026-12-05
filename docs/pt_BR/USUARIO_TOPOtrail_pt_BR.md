@@ -32,7 +32,7 @@ Ele tem duas formas, que fazem a mesma coisa:
 **Obrigatório**
 
 * Um Modelo Digital de Elevação. **Só isso.** Declividade, as duas curvaturas,
-  rugosidade, índice de umidade e a rede de drenagem são todos derivados dele.
+  rugosidade, índice topográfico de umidade e a rede de drenagem são todos derivados dele.
 
 **Opcional**
 
@@ -54,7 +54,7 @@ Se o seu MDE estiver em **pés** — ainda comum nos Estados Unidos —, diga is
 unidade vertical do MDE. Lido como metros, uma cena do Colorado é inteiramente
 descartada e a execução falha com uma mensagem que nunca menciona altitude.
 
-## Os sete produtos
+## Os oito produtos
 
 Os dois primeiros saem sempre. Os demais são marcados na etapa 2.
 
@@ -63,7 +63,8 @@ Os dois primeiros saem sempre. Os demais são marcados na etapa 2.
 | Adequabilidade topográfica | `…_adequabilidade.tif` | 0 a 1 por célula, a combinação ponderada dos critérios da etapa 3. |
 | Risco topográfico relativo | `…_risco_topografico.tif` | 0 a 1 por célula, indicador próprio de dificuldade relativa — não é o complemento da adequabilidade. |
 | Classes de transitabilidade | `…_transitabilidade.tif` | Cinco classes absolutas de declividade, com as cores e a legenda gravadas no arquivo, no idioma da execução. |
-| Zonas de acesso potencial | `….gpkg` / `.shp` / `.kml` | Polígonos com `value`, `area_m2`, `area_ha`. O log diz em quantas de 10 faixas de altitude (de mesma largura, em metros), de face e de umidade da área as zonas estão, e avisa quando falta parte do gradiente de altitude, com o que fazer (ligar as faixas de altitude). Lembra também que ele só vê o relevo: confira a cobertura do solo (por exemplo, MapBiomas) antes de escolher os pontos de amostragem. |
+| Zonas de acesso potencial | `….gpkg` / `.shp` / `.kml` | Polígonos com `value`, `area_m2`, `area_ha`. O log diz em quantas de 10 faixas de altitude (de mesma largura, em metros), de face e de umidade da área as zonas cobrem, e avisa quando falta parte do gradiente de altitude, com o que fazer (ligar as faixas de altitude). Lembra também que ele só vê o relevo: confira a cobertura do solo (por exemplo, MapBiomas) antes de escolher os pontos de amostragem. |
+| Cobertura topográfica das zonas | `…_cobertura.xlsx` | O mesmo relatório, faixa por faixa; a janela do plugin o carrega no projeto como tabela (abra a tabela de atributos). Para altitude (10 faixas de mesma largura), face norte/sul e índice topográfico de umidade (TWI) (decis da área analisada): limites, parcela da área analisada, parcela das zonas, a razão entre as duas e a situação — coberta (razão de 0,2 ou mais), abaixo do mínimo (há zona, razão abaixo de 0,2), sem zonas, ou não avaliada (faixa com menos de 0,5% da área). A segunda aba, "Como ler", traz um resumo por variável, como usar a tabela e os critérios. Mede só o relevo: não diz que a faixa foi amostrada, que é acessível nem que as zonas representam seus habitats; cada variável é avaliada sozinha, não as combinações. Sem o driver XLSX do GDAL, sai em CSV. |
 | Rota sugerida | `…_rota.gpkg` | `compr_m`, `tempo_h`, `tempo_hms`, `tempo_campo_h`, `ganho_m`, `perda_m`, altitudes, número de trechos. |
 | Corredor de acesso | `…_corredor.gpkg` | Buffer da rota; `buffer_m` é o **raio**. |
 | Travessias de cursos d'água | `…_travessias.gpkg` | Um ponto por evento: travessia, ou trecho em que a rota segue junto a um curso d'água (`tipo`), com área de bacia, classe, extensão (`extensao_m`) e aviso de conferência em campo. Trecho junto ao curso pode alagar na chuva. |
@@ -123,9 +124,9 @@ janela diz isso.** Ajuste-os ao seu terreno e informe os que usou.
 
 * **Pesos** dos seis critérios. Zero desliga o critério. A altitude é zero de
   propósito: ela entra como *faixa*, não como preferência, e qualquer peso acima
-  de zero significa "quanto mais alto, melhor para uma trilha". Umidade e
-  rugosidade também são zero por padrão, para que resultados existentes não se
-  movam sem que ninguém peça; a umidade exige a drenagem do MDE ligada.
+  de zero significa "quanto mais alto, melhor para uma trilha". Umidade
+  topográfica (TWI) e rugosidade também são zero por padrão, para que
+  resultados existentes não se movam sem que ninguém peça.
 * **Limites do terreno**: a faixa altimétrica, a declividade máxima admitida
   (acima dela a célula é inutilizável — 100% são 45°; o padrão, 85%, liga as
   trilhas de caminhada testadas e recusa trechos de cabo ou via ferrata) e a declividade em que a

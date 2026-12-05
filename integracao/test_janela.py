@@ -100,6 +100,12 @@ def test_a_janela_roda_e_carrega_as_camadas(janela, qgis_app, tmp_path):
     assert caixas[-1][0] == "information", caixas
     nomes = [camada.name() for camada in QgsProject.instance().mapLayers().values()]
     assert len(nomes) >= 5, nomes
+    # a tabela de cobertura entra no projeto, sem mapa, e a mensagem final diz onde ela esta
+    tabela = "TopoTrail — " + dialogo.t("alg_o_coverage")
+    camadas = QgsProject.instance().mapLayersByName(tabela)
+    assert camadas and not camadas[0].isSpatial() and camadas[0].featureCount() >= 10, nomes
+    assert tabela in caixas[-1][1], caixas[-1]
+    assert (tmp_path / "janela_cobertura.xlsx").is_file()
     assert threads and all(threads), "o log da janela foi escrito fora da thread da interface"
     assert (tmp_path / "janela_rota.gpkg").is_file()
 

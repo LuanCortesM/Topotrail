@@ -642,6 +642,7 @@ class TopotrailDialog(QDialog, TopotrailSupportMixin):
         self._task = None
         self._cancelling = False
         self._feedback = None
+        self._coverage_title = None  # camada da tabela de cobertura, se carregada
         self._labels = []          # (widget, chave) para troca de idioma
         self._format_initialised = False
         self._fitted = False
@@ -1193,7 +1194,8 @@ class TopotrailDialog(QDialog, TopotrailSupportMixin):
         layout.addWidget(self.want_route)
         optional_cards = [self.want_zones, self.want_transit,
                           self.want_streams, self.want_route]
-        for card, tip in ((self.want_transit, "o_transit_tip"),
+        for card, tip in ((self.want_zones, "o_zones_tip"),
+                          (self.want_transit, "o_transit_tip"),
                           (self.want_streams, "o_streams_tip"),
                           (self.want_route, "o_route_tip")):
             self._labels.append((card, tip, "setToolTip"))
@@ -1824,7 +1826,7 @@ class TopotrailDialog(QDialog, TopotrailSupportMixin):
     def _refresh_summary(self):
         items = ["• " + self.t("o_score"), "• " + self.t("o_risk")]
         if self.want_zones.isChecked():
-            items.append("• " + self.t("o_zones"))
+            items.append("• " + self.t("o_zones") + self.t("summary_coverage"))
         if self.want_transit.isChecked():
             items.append("• " + self.t("o_transit"))
         if self.want_streams.isChecked():
@@ -2038,6 +2040,10 @@ class TopotrailDialog(QDialog, TopotrailSupportMixin):
             return
         loaded = self._load_results(results or {})
         self.cleanup_temp_point_files()
+        # A tabela de cobertura entra no projeto sem mapa para mostrar: quem nao
+        # sabe que ela existe nao a abre. Uma frase, so quando ela foi carregada.
+        coverage = ("\n\n" + self.t("done_coverage").format(layer=self._coverage_title)
+                    if self._coverage_title else "")
         if (params or {}).get("START_POINT_FILE") and not (results or {}).get("OUTPUT_ROUTE"):
             # A rota falhou e o resto foi entregue: isso nao e um "Pronto".
             erros = [linha[2:] for linha in self.log_view.toPlainText().splitlines()
@@ -2045,10 +2051,10 @@ class TopotrailDialog(QDialog, TopotrailSupportMixin):
             self._last_error = erros[-1] if erros else ""
             QMessageBox.warning(self, self.t("route_missing_title"),
                                 self.t("route_missing_text").format(
-                                    count=loaded, error=erros[-1] if erros else "?"))
+                                    count=loaded, error=erros[-1] if erros else "?") + coverage)
             return
         QMessageBox.information(self, self.t("done_title"),
-                                self.t("done_text").format(count=loaded))
+                                self.t("done_text").format(count=loaded) + coverage)
 
     def _finish_error(self, error, params):
         self._task = None
@@ -2086,8 +2092,11 @@ class TopotrailDialog(QDialog, TopotrailSupportMixin):
             ("OUTPUT_CROSSINGS", "TopoTrail — " + self.t("alg_o_crossings"), self.style_crossings_layer),
             ("OUTPUT_ALTERNATIVES", "TopoTrail — " + self.t("alg_o_alternatives"),
              self.style_alternatives_layer),
+            # tabela sem geometria: entra no painel de camadas, sem mapa
+            ("OUTPUT_COVERAGE", "TopoTrail — " + self.t("alg_o_coverage"), None),
         ]
         loaded = []
+        self._coverage_title = None
         for key, title, styler in rasters:
             path = results.get(key)
             if not path or not os.path.exists(str(path)):
@@ -2116,7 +2125,10 @@ class TopotrailDialog(QDialog, TopotrailSupportMixin):
                     log_quietly(f"estilo da camada {title}", exc)
             project.addMapLayer(layer)
             loaded.append(layer)
-        if loaded and self.iface:
-            self.iface.mapCanvas().setExtent(loaded[0].extent())
+            if key == "OUTPUT_COVERAGE":
+                self._coverage_title = title
+        mapas = [layer for layer in loaded if layer.isSpatial()]
+        if mapas and self.iface:
+            self.iface.mapCanvas().setExtent(mapas[0].extent())
             self.iface.mapCanvas().refresh()
         return len(loaded)

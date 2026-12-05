@@ -30,7 +30,7 @@ It comes in two forms, which do the same thing:
 **Required**
 
 * A Digital Elevation Model. **That is all.** Slope, both curvatures,
-  ruggedness, the wetness index and the drainage network are all derived from
+  ruggedness, the topographic wetness index and the drainage network are all derived from
   it.
 
 **Optional**
@@ -52,7 +52,7 @@ If your DEM is in **feet** — still common in the United States — say so with
 DEM vertical unit. Read as metres, a Colorado scene is thrown away entirely and
 the run fails with a message that never mentions elevation.
 
-## The seven products
+## The eight products
 
 The first two are always produced. The rest are ticked in step 2.
 
@@ -61,7 +61,8 @@ The first two are always produced. The rest are ticked in step 2.
 | Topographic suitability | `…_adequabilidade.tif` | 0–1 per cell, the weighted combination of the criteria from step 3. |
 | Relative topographic risk | `…_risco_topografico.tif` | 0–1 per cell, a separate indicator of relative difficulty — not the complement of suitability. |
 | Transitability classes | `…_transitabilidade.tif` | Five absolute slope classes, with the colours and the legend written into the file in the language of the run. |
-| Potential access zones | `….gpkg` / `.shp` / `.kml` | Polygons with `value`, `area_m2`, `area_ha`. The log reports in how many of 10 altitude bands (equal width, in metres), aspect bands and wetness bands of the area the zones are present, and warns when they miss part of the altitude gradient, with what to do (turn on altitude bands). It also reminds that it only sees relief: check land cover (e.g. MapBiomas) before choosing sampling sites. |
+| Potential access zones | `….gpkg` / `.shp` / `.kml` | Polygons with `value`, `area_m2`, `area_ha`. The log reports in how many of 10 altitude bands (equal width, in metres), aspect bands and wetness bands of the area the zones cover, and warns when they miss part of the altitude gradient, with what to do (turn on altitude bands). It also reminds that it only sees relief: check land cover (e.g. MapBiomas) before choosing sampling sites. |
+| Topographic coverage of the zones | `…_cobertura.xlsx` | The same report, band by band; the plugin window loads it into the project as a table (open its attribute table). For elevation (10 bands of equal width), north/south aspect and topographic wetness index (TWI) (deciles of the analysed area): limits, share of the analysed area, share of the zones, their ratio, and a status — covered (ratio of 0.2 or more), below minimum (some zone, ratio below 0.2), no zones, or not assessed (band with less than 0.5% of the area). The second sheet, "How to read", gives a summary per variable, how to use the table and the criteria. It measures relief only: it does not say that a band was sampled, that it is accessible, or that the zones represent its habitats; each variable is assessed on its own, not their combinations. Without the GDAL XLSX driver it is written as CSV. |
 | Suggested route | `…_rota.gpkg` | `compr_m`, `tempo_h`, `tempo_hms`, `tempo_campo_h`, `ganho_m`, `perda_m`, altitudes, number of legs. |
 | Access corridor | `…_corredor.gpkg` | Buffer of the route, `buffer_m` being the **radius**. |
 | Watercourse crossings | `…_travessias.gpkg` | One point per event: a crossing, or a stretch where the route runs alongside a watercourse (`tipo`), with basin area, class, length (`extensao_m`) and a field-check warning. A stretch alongside a stream can flood after rain. |
@@ -119,9 +120,9 @@ window says so.** Tune them to your terrain and report the ones you use.
 
 * **Weights** of the six criteria. Zero switches a criterion off. Altitude is
   zero on purpose: elevation enters as a *range*, not as a preference, and any
-  weight above zero means "the higher, the better for a trail". Wetness and
-  ruggedness are also zero by default, so that existing results do not move
-  under anyone; wetness requires the DEM drainage to be enabled.
+  weight above zero means "the higher, the better for a trail". Topographic
+  wetness (TWI) and ruggedness are also zero by default, so that existing
+  results do not move under anyone.
 * **Terrain limits**: the elevation range, the maximum admissible slope (above
   it a cell is unusable — 100% is 45°; the default, 85%, connects the walking
   trails tested and refuses cable or via ferrata sections), and the slope at which the slope score

@@ -27,7 +27,7 @@
 # ---------------------------------------------------------------------------
 
 cff-version: 1.2.0
-title: "TopoTrail: a QGIS plugin for DEM-based topographic suitability and least-cost route planning"
+title: "TopoTrail: a QGIS plugin for terrain-based field survey planning and topographic coverage assessment"
 message: "If you use this software in your research, please cite it as below."
 type: software
 authors:
@@ -44,13 +44,14 @@ contact:
 repository-code: "https://github.com/LuanCortesM/Topotrail"
 url: "https://plugins.qgis.org/plugins/TopoTrail/"
 abstract: >-
-  TopoTrail is a QGIS plugin that supports preliminary planning of trails,
-  access routes and field corridors in natural and protected areas. From a
+  TopoTrail is a QGIS plugin for terrain-based field survey planning and
+  topographic coverage assessment in rugged terrain. From a
   single Digital Elevation Model it derives slope, curvature, ruggedness, a
   topographic wetness index and the drainage network, models topographic
   suitability by weighted multicriteria analysis, and produces a relative
   topographic risk surface, a transitability map in five absolute slope classes,
-  potential access zones, a least-cost route costed as walking time through
+  potential access zones with a table of how well they cover the bands of
+  elevation, north/south aspect and topographic wetness index, a least-cost route costed as walking time through
   Tobler's anisotropic hiking function, a metric corridor around that route, and
   the watercourse crossings the route makes, each graded by contributing area and
   flagged for field checking. Every run writes a JSON diagnostic log recording
@@ -63,7 +64,8 @@ keywords:
   - multicriteria analysis
   - least-cost path
   - Tobler hiking function
-  - trail planning
+  - field survey planning
+  - topographic coverage
   - protected areas
   - geomorphometry
 license: MIT
@@ -79,5 +81,5 @@ identifiers:
   - type: url
     value: "https://github.com/LuanCortesM/Topotrail/releases/tag/v1.5.5"
     description: "GitHub release v1.5.5"
-version: "1.5.5"
-date-released: "2026-10-27"
+version: "1.6.0"
+date-released: "2026-12-05"

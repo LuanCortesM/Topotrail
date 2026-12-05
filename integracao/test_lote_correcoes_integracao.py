@@ -470,7 +470,8 @@ def test_zonas_saem_com_o_relatorio_de_representatividade(executar, cena, tmp_pa
     resultado, feedback, erro = executar(
         parametros_base(dem, str(tmp_path / "rep.gpkg"), None, None))
     assert erro is None, erro
-    assert feedback.procurar("Representatividade das zonas")
+    assert feedback.procurar("Faixas do relevo da área analisada cobertas pelas zonas")
+    assert os.path.isfile(resultado["OUTPUT_COVERAGE"])
     assert feedback.procurar("MapBiomas")
     with open(resultado["OUTPUT_DEBUG_LOG"], encoding="utf-8") as log:
         eventos = [json.loads(linha) for linha in log if linha.strip()]

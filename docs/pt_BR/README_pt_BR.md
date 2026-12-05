@@ -1,25 +1,29 @@
 # TopoTrail
 
-**Um plugin do QGIS para planejamento preliminar de trilhas, acessos e
-deslocamento de campo em áreas naturais e unidades de conservação — a partir de
-um único MDE.**
+**Um plugin do QGIS para planejar levantamentos de campo pelo terreno e avaliar a
+cobertura topográfica, a partir de um único MDE.**
 
 Dê ao TopoTrail um Modelo Digital de Elevação e ele deriva declividade,
-curvaturas, rugosidade, umidade e a própria rede de drenagem, e então produz sete
-produtos numa execução só:
+curvaturas, rugosidade, o índice topográfico de umidade e a própria rede de
+drenagem, e então produz numa execução só:
 
+- **zonas de acesso potencial** como polígonos, com área;
+- uma **tabela de cobertura topográfica**, que mostra quanto as zonas cobrem as
+  faixas de altitude, face norte/sul e índice topográfico de umidade da área;
 - um raster contínuo de **adequabilidade topográfica** e o seu complemento, um
   raster de **risco topográfico relativo**;
 - um **mapa de transitabilidade** em cinco classes absolutas de declividade, com
   significado em campo e com a legenda gravada no próprio GeoTIFF;
-- **zonas de acesso potencial** como polígonos, com área;
 - uma **rota sugerida** entre origem e destino — opcionalmente passando por
   vários destinos intermediários, na ordem informada ou na ordem ótima exata —,
-  custeada como **tempo de caminhada** (função anisotrópica de Tobler, validada
-  contra 224 km de trajetos de GPS de campo);
+  custeada como **tempo de caminhada** (função de Tobler);
 - um **corredor de acesso** em torno dessa rota;
 - as **travessias de cursos d'água** que a rota faz, um ponto para cada uma, com
   o porte do curso e um aviso de conferência em campo.
+
+O tempo de caminhada usa a forma em trilha da função de Tobler. Como
+implementado, o erro típico contra traços de GPS com horário de 31 regiões foi
+de cerca de 30% em trilha; o tempo fora de trilha não foi testado.
 
 A versão 1.x instala sem nada para `pip install`, roda do QGIS 3.22 ao QGIS 4 e
 funciona em qualquer lugar: o CRS de trabalho é escolhido automaticamente, os
@@ -180,6 +184,7 @@ rota, tempo de caminhada, ganho acumulado e número de travessias.
 | Risco topográfico relativo | `…_risco_topografico.tif` | 0 a 1 por célula |
 | Classes de transitabilidade | `…_transitabilidade.tif` | 5 classes, legenda e cores gravadas no arquivo, no idioma ativo |
 | Zonas de acesso potencial | `….gpkg` / `.shp` / `.kml` | polígonos com `area_m2`, `area_ha` |
+| Cobertura topográfica das zonas | `…_cobertura.xlsx` | uma linha por faixa de altitude, face norte/sul e índice topográfico de umidade (TWI): parcela da área, parcela das zonas, razão, situação (coberta, abaixo do mínimo, sem zonas, não avaliada); uma segunda aba, "Como ler", traz um resumo por variável e explica os critérios. Só relevo: não diz nada sobre amostragem, acesso ou habitat |
 | Rota sugerida | `…_rota.gpkg` | `compr_m`, `tempo_h` (Tobler), `tempo_campo_h`, altitudes, número de trechos |
 | Corredor de acesso | `…_corredor.gpkg` | buffer da rota; `buffer_m` é o raio |
 | Travessias de cursos d'água | `…_travessias.gpkg` | um ponto por evento (travessia ou trecho junto ao curso): área de bacia, classe, extensão, aviso |
@@ -220,7 +225,7 @@ Ser absoluto é o ponto: uma classe tem de significar a mesma coisa na Mantiquei
 e nos Andes, ou dois mapas não se comparam. Os limiares são um parâmetro, e são
 decisões empíricas de modelagem como toda constante daqui — declare-os.
 
-Dois modificadores rebaixam a célula uma classe, nunca melhoram e nunca criam
+Dois modificadores pioram a célula uma classe, nunca a melhoram e nunca criam
 classe 5: **rugosidade** acima do percentil 90 da cena, porque um campo de blocos
 e uma encosta lisa na mesma inclinação não são a mesma caminhada; e **umidade**
 acima do percentil 95, porque um fundo de vale encharcado a 5% pode ser menos

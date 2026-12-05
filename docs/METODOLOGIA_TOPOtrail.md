@@ -30,7 +30,7 @@ slope, curvature or threshold behaviour is unfavourable. That is a difference
 between topographic suitability and observed walkability, not automatically a
 bug.
 
-## The seven products
+## The eight products
 
 | Product | What it is |
 |---|---|
@@ -38,6 +38,7 @@ bug.
 | Relative topographic risk | Continuous 0–1 raster, a separate indicator — **not** `1 − S`. |
 | Transitability classes | Five absolute slope classes with a written legend. |
 | Potential access zones | Polygons above a suitability threshold, with area. |
+| Topographic coverage of the zones | Table of how well the zones cover the elevation, north/south aspect and TWI of the analysed area. |
 | Suggested route | Least-cost line between an origin and one or more destinations. |
 | Access corridor | Metric buffer around the route. |
 | Watercourse crossings | One point per crossing the route makes, graded and flagged. |
@@ -210,7 +211,7 @@ Every criterion becomes a score between 0 and 1 before being combined.
 | Elevation `A` | Linear between `ALT_MIN` and `ALT_MAX`. | **0.0** |
 | Tangential curvature `CH` | Proximity to zero, see below. | 1.0 |
 | Profile curvature `CV` | Proximity to zero, see below. | 1.0 |
-| Wetness `W` | Robust normalisation of the TWI, inverted — drier is better. | **0.0** |
+| Topographic wetness (TWI) `W` | Robust normalisation of the TWI, inverted — drier is better. | **0.0** |
 | Ruggedness `R` | Robust normalisation of the VRM, inverted — smoother is better. | **0.0** |
 | Any extra raster | Normalised, with a declared direction (higher is better, or worse). | **0.0** |
 
@@ -298,9 +299,9 @@ contradict the data it describes.
 Three modifiers act on the base class, and have to be declared alongside any
 number taken from the map:
 
-* ruggedness above the scene's 90th percentile (`ROUGHNESS_PERCENTILE`) demotes
-  a cell one class;
-* wetness above the 95th (`WETNESS_PERCENTILE`) demotes a cell one class;
+* ruggedness above the scene's 90th percentile (`ROUGHNESS_PERCENTILE`) moves
+  a cell up one difficulty class;
+* TWI above the 95th (`WETNESS_PERCENTILE`) moves a cell up one difficulty class;
 * a cell blocked by a constraint goes straight to class 5.
 
 The first two never create class 5 — rough or waterlogged ground is worse to
@@ -345,6 +346,15 @@ it was a fixed 50 ha.
   elsewhere; in the large areas it gives the same zones as 50 ha.
 
 Type a value to fix the minimum; 0 turns the filter off.
+
+**Coverage of the zones.** For elevation (`REPRESENTATIVENESS_BINS` = 10 bands
+of equal width over the analysed range), north/south aspect and TWI (deciles
+of the analysed area), each band gets its share of the analysed area, its
+share of the zone cells and their ratio. A band with less than 0.5% of the
+area is not assessed (`REPRESENTATIVENESS_MIN_AREA_SHARE`); an assessed band
+is covered when the ratio is 0.2 or more (`REPRESENTATIVENESS_MIN_RATIO`). The
+status is decided on unrounded values, and each variable is assessed on its
+own. It measures relief only, not sampling, accessibility or habitat.
 
 ## Cost surface, route and corridor
 
@@ -566,8 +576,8 @@ alongside any result taken from the plugin.
 | `MAX_OPTIMISED_WAYPOINTS` | 8 | Ceiling for exact visiting-order optimisation. |
 | `DETOUR_WARN_RATIO` / `DETOUR_WARN_MIN_M` | 1.25 / 500 m | When a route that goes round terrain above the maximum slope is warned about. Calibrated on 101 real trails. |
 | `DEFAULT_SLOPE_BREAKS` (`transitability.py`) | 20, 35, 60, 100 % | The four transitability thresholds. |
-| `ROUGHNESS_PERCENTILE` (`transitability.py`) | 90.0 | Ruggedness above which a cell is demoted one class. |
-| `WETNESS_PERCENTILE` (`transitability.py`) | 95.0 | Wetness above which a cell is demoted one class. |
+| `ROUGHNESS_PERCENTILE` (`transitability.py`) | 90.0 | Ruggedness above which a cell moves up one difficulty class. |
+| `WETNESS_PERCENTILE` (`transitability.py`) | 95.0 | TWI above which a cell moves up one difficulty class. |
 | `COARSE_CELL_WARNING_M` (`transitability.py`) | 60.0 | Cell size above which the classification is warned about. |
 | `SATURATION_WARNING_FRACTION` / `MIN_SCORE_AMPLITUDE` | 0.40 / 0.05 | When the plugin warns that the model has stopped discriminating. |
 | `NEAREST_VALID_CELL_RADIUS` / `NEAREST_VALID_CELL_WARN_M` | 30 cells / 100.0 m | How far a route endpoint may be moved to a valid cell, and when that is warned about. |

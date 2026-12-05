@@ -250,7 +250,7 @@ def main():
     print("Produtos gerados em {}:".format(SAIDA))
     for chave in ("OUTPUT_SCORE_RASTER", "OUTPUT_RISK_RASTER",
                   "OUTPUT_TRANSITABILITY", "OUTPUT_VECTOR", "OUTPUT_ROUTE",
-                  "OUTPUT_CORRIDOR", "OUTPUT_CROSSINGS", "OUTPUT_DEBUG_LOG"):
+                  "OUTPUT_CORRIDOR", "OUTPUT_CROSSINGS", "OUTPUT_COVERAGE", "OUTPUT_DEBUG_LOG"):
         print("  {:24s} {}".format(chave, os.path.basename(resultado[chave])))
 
     print("")

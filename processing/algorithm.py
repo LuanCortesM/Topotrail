@@ -5,8 +5,12 @@ import shutil
 import heapq
 import logging
 import json
+import math
 import platform
+import re
 import sys
+import unicodedata
+import zipfile
 from datetime import datetime
 
 # QGIS' Python bootstrap may try to register every PATH directory as a DLL
@@ -64,7 +68,7 @@ from qgis.core import (  # noqa: E402
 
 _LOG = logging.getLogger("TopoTrail")
 
-PLUGIN_VERSION = "1.5.5"
+PLUGIN_VERSION = "1.6.0"
 STRICT_CRS_MODE = True
 
 # Sentinela gravado nas quinas vazias que a reprojecao do MDE cria. Precisa ser
@@ -2149,6 +2153,20 @@ def zone_representativeness(zone_mask, area_mask, variables):
         parcela_area = _parcela(v_area)
         consideradas = parcela_area >= REPRESENTATIVENESS_MIN_AREA_SHARE
         cobertas = consideradas & (parcela >= REPRESENTATIVENESS_MIN_RATIO * parcela_area)
+        # Situacao e razao saem daqui, dos valores sem arredondar, para a frase,
+        # o registro e a tabela de cobertura dizerem a mesma coisa. A razao e
+        # gravada com quatro casas e a planilha mostra duas: uma razao de 0,1996
+        # aparece como 0,20 ao lado de "Abaixo do minimo", e a aba "Como ler"
+        # avisa. Mexer no valor para esconder isso seria pior (parecer de 05/12).
+        situacao, razao = [], []
+        for i in range(faixas):
+            if not consideradas[i]:
+                situacao.append("nao_avaliada")
+                razao.append(None)
+                continue
+            situacao.append("coberta" if cobertas[i] else
+                            "ausente" if parcela[i] == 0.0 else "sub_representada")
+            razao.append(round(float(parcela[i] / parcela_area[i]), 4))
         faltam = []
         for i in range(faixas):
             if consideradas[i] and not cobertas[i]:
@@ -2162,8 +2180,10 @@ def zone_representativeness(zone_mask, area_mask, variables):
             "faixas_cobertas": int(cobertas.sum()),
             "largura_faixa": (round(float(limites[1] - limites[0]), 3)
                               if nome in REPRESENTATIVENESS_EQUAL_WIDTH else None),
-            "parcela_area_por_faixa": [round(float(x), 3) for x in parcela_area],
-            "parcela_por_faixa": [round(float(x), 3) for x in parcela],
+            "parcela_area_por_faixa": [round(float(x), 4) for x in parcela_area],
+            "parcela_por_faixa": [round(float(x), 4) for x in parcela],
+            "razao_por_faixa": razao,
+            "situacao_por_faixa": situacao,
             "limites": [round(float(x), 3) for x in limites],
             "faltam": faltam,
             "ks_d": round(_ks_distance(v_zona, resto), 3) if resto.size >= 10 else None,
@@ -2206,6 +2226,360 @@ def describe_representativeness(relatorio, altitude_bands_on=False, walkability=
             frase += t("msg_repr_ligue", option=_rotulo("band"))
     frase += t("msg_repr_relevo")
     return frase, aviso
+
+
+# Tabela de cobertura topografica (1.6.0): o mesmo relatorio, faixa por faixa,
+# num arquivo que fica com o pesquisador. E feita para ser lida -- cabecalhos e
+# textos no idioma da execucao; a versao neutra em idioma e o evento
+# "representatividade_das_zonas" do registro tecnico. XLSX porque abre certo no
+# Excel e no LibreOffice em qualquer configuracao regional (CSV com virgula abre
+# numa coluna so no Excel em portugues) e o QGIS o le como tabela.
+_TABELA_VARIAVEIS = (("altitude", "tab_var_altitude", 0),
+                     ("face_norte", "tab_var_face", 2),
+                     ("umidade", "tab_var_umidade", 2))
+_TABELA_SITUACOES = {"coberta": "tab_sit_coberta", "sub_representada": "tab_sit_sub",
+                     "ausente": "tab_sit_ausente", "nao_avaliada": "tab_sit_nao_avaliada"}
+# tipo pelo nome (OFTString...): o ogr so existe de verdade dentro do QGIS
+_TABELA_COLUNAS = (("tab_col_variavel", "String"), ("tab_col_faixa", "Integer"),
+                   ("tab_col_de", "Real"), ("tab_col_ate", "Real"),
+                   ("tab_col_area", "Real"), ("tab_col_zonas", "Real"),
+                   ("tab_col_razao", "Real"), ("tab_col_situacao", "String"))
+# Aba "Como ler": (topico, explicacao). None e o resumo por variavel, gerado a cada execucao.
+_TABELA_NOTAS = (("tab_top_tabela", "tab_nota_1"), ("tab_top_finalidade", "tab_nota_finalidade"),
+                 ("tab_top_resumo", None), ("tab_top_uso", "tab_nota_uso"),
+                 ("tab_col_situacao", "tab_nota_4"), ("tab_top_colunas", "tab_nota_3"),
+                 ("tab_top_area", "tab_nota_2"), ("tab_top_variaveis", "tab_nota_5"),
+                 ("tab_top_limites", "tab_nota_6"))
+
+
+def coverage_table(relatorio):
+    """(cabecalho, linhas) da tabela de cobertura, no idioma da execucao.
+
+    Uma linha por faixa de cada variavel do relatorio de zone_representativeness.
+    Limites a 1 m na altitude e a 0,01 nos indices, com mais casas so quando
+    essas nao bastam para os limites ficarem distintos (relevo plano: faixas de
+    menos de 1 m). Porcentagens a 0,01, para a faixa com uma celula de zona nao
+    aparecer como 0,0 ao lado de "abaixo do minimo".
+    """
+    cabecalho = [t(chave) for chave, _ in _TABELA_COLUNAS]
+    linhas = []
+    for nome, chave, casas in _TABELA_VARIAVEIS:
+        r = relatorio.get(nome) if relatorio else None
+        if not r:
+            continue
+        limites = r["limites"]
+        casas = _casas_dos_limites(limites, casas)
+        for i, situacao in enumerate(r["situacao_por_faixa"]):
+            linhas.append([t(chave), i + 1,
+                           round(float(limites[i]), casas), round(float(limites[i + 1]), casas),
+                           round(100.0 * r["parcela_area_por_faixa"][i], 2),
+                           round(100.0 * r["parcela_por_faixa"][i], 2),
+                           r["razao_por_faixa"][i], t(_TABELA_SITUACOES[situacao])])
+    return cabecalho, linhas
+
+
+def _casas_dos_limites(limites, casas):
+    """As casas minimas (a partir de `casas`, ate 3, as do relatorio) para os limites arredondados crescerem."""
+    for c in range(casas, 3):
+        arredondados = [round(float(x), c) for x in limites]
+        if all(b > a for a, b in zip(arredondados, arredondados[1:])):
+            return c
+    return max(casas, 3)
+
+
+def coverage_summary(relatorio):
+    """Uma frase por variavel: faixas cobertas entre as avaliadas e quantas em cada outra situacao.
+
+    Cobertas e avaliadas sao os mesmos numeros da frase do andamento (faixas_cobertas e faixas).
+    """
+    frases = []
+    for nome, chave, _ in _TABELA_VARIAVEIS:
+        r = relatorio.get(nome) if relatorio else None
+        if not r:
+            continue
+        s = list(r["situacao_por_faixa"])
+        frases.append(t("tab_resumo_item", name=t(chave), covered=s.count("coberta"),
+                        assessed=len(s) - s.count("nao_avaliada"), below=s.count("sub_representada"),
+                        none=s.count("ausente"), skipped=s.count("nao_avaliada")))
+    return frases
+
+
+def coverage_notes(relatorio, twi_calculado=None):
+    """[(topico, explicacao)] da aba "Como ler", no idioma da execucao.
+
+    O TWI so existe quando a drenagem e extraida do MDE ou o criterio de umidade tem peso; sem ele a tabela
+    fica sem essas linhas, e uma nota a mais diz por que, para a ausencia nao parecer erro. A nota depende de
+    twi_calculado: um TWI calculado pode faltar no relatorio por outro motivo (decis que colapsam), e ai ela
+    daria o motivo errado. None: deduz do relatorio.
+    """
+    if twi_calculado is None:
+        twi_calculado = bool((relatorio or {}).get("umidade"))
+    limiares = {"version": PLUGIN_VERSION, "ratio": REPRESENTATIVENESS_MIN_RATIO,
+                "share": 100.0 * REPRESENTATIVENESS_MIN_AREA_SHARE,
+                "ratio_pct": 100.0 * REPRESENTATIVENESS_MIN_RATIO}
+    notas = []
+    for topico, chave in _TABELA_NOTAS:
+        if chave is None:
+            notas.extend((t(topico), frase) for frase in coverage_summary(relatorio))
+            continue
+        if chave == "tab_nota_6" and not twi_calculado:
+            notas.append((t("tab_top_variaveis"), t("tab_nota_sem_umidade")))
+        notas.append((t(topico), t(chave, **limiares)))
+    return [(topico, _espacos_inseparaveis_se_ideogramas(texto)) for topico, texto in notas]
+
+
+def _espacos_inseparaveis_se_ideogramas(texto):
+    """Em japones e chines o espaco so aparece em volta de termos latinos ("比が 0.2 以上").
+
+    O Excel quebra a linha no ultimo espaco que houver, e nao entre ideogramas: a linha
+    acabava ao lado de um numero, com metade da largura vazia. Com espaco inseparavel
+    ele quebra entre ideogramas, como deve. A aparencia nao muda.
+    """
+    if any(unicodedata.east_asian_width(c) in ("W", "F") for c in texto):
+        return texto.replace(" ", "\u00a0")
+    return texto
+
+
+def _nome_de_planilha(texto):
+    """Nome de aba aceito pelo Excel: ate 31 caracteres, sem []:*?/\\."""
+    for proibido in "[]:*?/\\":
+        texto = texto.replace(proibido, " ")
+    return texto.strip()[:31] or "TopoTrail"
+
+
+def _gravar_tabela(driver, caminho, cabecalho, linhas, notas):
+    """Grava a tabela (e, no XLSX, a aba de notas) com o OGR."""
+    opcoes = ["CREATE_CSVT=YES", "WRITE_BOM=YES"] if driver.GetName() == "CSV" else []
+    fonte = driver.CreateDataSource(caminho)
+    if fonte is None:
+        raise RuntimeError(caminho)
+    camada = aba = feicao = None
+    try:
+        camada = fonte.CreateLayer(_nome_de_planilha(t("tab_folha_dados")), geom_type=ogr.wkbNone,
+                                   options=opcoes)
+        for nome, (_, tipo) in zip(cabecalho, _TABELA_COLUNAS):
+            camada.CreateField(ogr.FieldDefn(nome, getattr(ogr, "OFT" + tipo)))
+        for linha in linhas:
+            feicao = ogr.Feature(camada.GetLayerDefn())
+            for indice, valor in enumerate(linha):
+                if valor is None:
+                    feicao.SetFieldNull(indice)
+                else:
+                    feicao.SetField(indice, valor)
+            camada.CreateFeature(feicao)
+        if notas:
+            aba = fonte.CreateLayer(_nome_de_planilha(t("tab_folha_notas")), geom_type=ogr.wkbNone)
+            for chave in ("tab_col_topico", "tab_col_explicacao"):
+                aba.CreateField(ogr.FieldDefn(t(chave), ogr.OFTString))
+            for topico, texto in notas:
+                feicao = ogr.Feature(aba.GetLayerDefn())
+                feicao.SetField(0, topico)
+                feicao.SetField(1, texto)
+                aba.CreateFeature(feicao)
+    finally:
+        # o XLSX so e escrito quando a fonte fecha; as camadas seguram a fonte
+        camada = aba = feicao = None  # noqa: F841
+        fonte = None  # noqa: F841
+
+
+# O driver XLSX do GDAL grava so os valores: toda coluna com largura 15, sem negrito, sem
+# cabecalho congelado e as notas numa linha so. No Excel isso corta "Face norte/sul
+# (-1 sul, +1 norte)" e metade dos cabecalhos. O QGIS nao liga para nada disso: le os valores.
+class _XlsxInesperado(ValueError):
+    """O arquivo do GDAL nao tem a forma esperada: a tabela fica como saiu, sem formato. Nunca chega ao usuario."""
+
+
+def _largura_no_excel(texto):
+    """Largura aproximada em caracteres: ideogramas e kana ocupam duas colunas."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in str(texto))
+
+
+def _estilizar_celulas(xml, estilo_de):
+    """Poe s="n" em cada <c r="..."> para o qual estilo_de(coluna, linha) devolve um indice."""
+    def trocar(m):
+        celula = m.group(0)
+        if ' s="' in celula:
+            return celula
+        estilo = estilo_de(m.group(1), int(m.group(2)))
+        if estilo is None:
+            return celula
+        fim = "/>" if celula.endswith("/>") else ">"
+        return celula[:-len(fim)] + f' s="{estilo}"' + fim
+    return re.sub(r'<c r="([A-Z]+)(\d+)"[^>]*>', trocar, xml)
+
+
+def _colunas_e_cabecalho_fixo(xml, larguras, aba_ativa):
+    """Larguras de coluna e a primeira linha congelada, no lugar do <cols> que o GDAL grava."""
+    if "<sheetViews" in xml:
+        raise _XlsxInesperado("sheetViews")
+    vista = ('<sheetViews><sheetView workbookViewId="0"' + (' tabSelected="1"' if aba_ativa else "") + ">"
+             '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+             '<selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>')
+    colunas = "<cols>" + "".join(f'<col min="{i}" max="{i}" width="{w}" customWidth="1"/>'
+                                 for i, w in enumerate(larguras, start=1)) + "</cols>"
+    novo, trocas = re.subn(r"<cols>.*?</cols>", lambda _: vista + colunas, xml, count=1, flags=re.S)
+    if trocas != 1:
+        raise _XlsxInesperado("cols")
+    return novo
+
+
+def _formatar_xlsx(caminho, cabecalho, linhas, notas, aba_dados):
+    """Deixa o XLSX gravado pelo GDAL legivel no Excel e no LibreOffice.
+
+    Larguras pelo texto mais longo, cabecalho em negrito e congelado, filtro na tabela,
+    casas decimais fixas (inteiro na altitude, duas casas nos indices, nas parcelas e na
+    razao) e quebra de linha na aba "Como ler". So o XML muda: os valores ficam como o
+    GDAL gravou. O arquivo novo so substitui o antigo depois de o GDAL le-lo de volta.
+    """
+    with zipfile.ZipFile(caminho) as arquivo:
+        nomes = arquivo.namelist()
+        partes = {nome: arquivo.read(nome).decode("utf-8") for nome in nomes}
+    estilos = partes["xl/styles.xml"]
+    fontes = re.search(r'<fonts count="(\d+)">', estilos)
+    formatos = re.search(r'<cellXfs count="(\d+)">', estilos)
+    if not (fontes and formatos and "</fonts>" in estilos and "</cellXfs>" in estilos):
+        raise _XlsxInesperado("styles")
+    negrito, base = int(fontes.group(1)), int(formatos.group(1))
+    cabeca, inteiro, decimal, texto = range(base, base + 4)
+    estilos = estilos.replace(fontes.group(0), f'<fonts count="{negrito + 1}">', 1)
+    estilos = estilos.replace(
+        "</fonts>", '<font><b/><name val="Arial"/><family val="2"/><sz val="10"/></font></fonts>', 1)
+    estilos = estilos.replace(formatos.group(0), f'<cellXfs count="{base + 4}">', 1)
+    estilos = estilos.replace("</cellXfs>", (
+        f'<xf numFmtId="0" fontId="{negrito}" applyFont="1" xfId="0"/>'
+        '<xf numFmtId="1" applyNumberFormat="1" xfId="0"/>'
+        '<xf numFmtId="2" applyNumberFormat="1" xfId="0"/>'
+        '<xf numFmtId="0" applyAlignment="1" xfId="0"><alignment wrapText="1" vertical="top"/></xf>'
+        "</cellXfs>"), 1)
+    partes["xl/styles.xml"] = estilos
+
+    # aba de dados: a altitude tem limites inteiros; o resto, duas casas. Limites com mais
+    # casas (relevo plano, ver coverage_table) ficam no formato geral, que mostra todas.
+    nomes_inteiros = {t(chave) for _, chave, casas in _TABELA_VARIAVEIS if casas == 0}
+
+    def formato_dos_limites(linha):
+        de, ate = float(linha[2]), float(linha[3])
+        if linha[0] in nomes_inteiros and de.is_integer() and ate.is_integer():
+            return inteiro
+        if round(de, 2) == de and round(ate, 2) == ate:
+            return decimal
+        return None
+
+    formato_por_linha = {i + 2: formato_dos_limites(linha) for i, linha in enumerate(linhas)}
+    colunas = [chr(ord("A") + i) for i in range(len(cabecalho))]
+
+    def estilo_dados(coluna, linha):
+        if linha == 1:
+            return cabeca
+        if coluna == "B":
+            return inteiro
+        if coluna in ("C", "D"):
+            return formato_por_linha[linha]
+        if coluna in ("E", "F", "G"):
+            return decimal
+        return None
+
+    def mostrado(valor, coluna, linha):
+        if isinstance(valor, float):
+            estilo = estilo_dados(coluna, linha)
+            return f"{valor:.0f}" if estilo == inteiro else f"{valor:.2f}" if estilo == decimal else f"{valor:g}"
+        return "" if valor is None else str(valor)
+
+    # o cabecalho e em negrito (~10% mais largo) e divide a celula com o botao do filtro (~3 caracteres)
+    larguras = []
+    for j, coluna in enumerate(colunas):
+        maior = max([math.ceil(_largura_no_excel(cabecalho[j]) * 1.1) + 4]
+                    + [_largura_no_excel(mostrado(linha[j], coluna, i + 2)) + 2 for i, linha in enumerate(linhas)])
+        larguras.append(min(max(maior, 6), 60))
+    dados = _estilizar_celulas(partes["xl/worksheets/sheet1.xml"], estilo_dados)
+    dados = _colunas_e_cabecalho_fixo(dados, larguras, aba_ativa=True)
+    dados = dados.replace("</sheetData>",
+                          f'</sheetData><autoFilter ref="A1:{colunas[-1]}{len(linhas) + 1}"/>', 1)
+    partes["xl/worksheets/sheet1.xml"] = dados
+
+    # aba "Como ler": topico estreito, explicacao larga com quebra de linha
+    largura_topico = min(max(_largura_no_excel(topico) for topico, _ in notas) + 3, 30)
+    leitura = _estilizar_celulas(partes["xl/worksheets/sheet2.xml"],
+                                 lambda coluna, linha: cabeca if linha == 1 else texto)
+    partes["xl/worksheets/sheet2.xml"] = _colunas_e_cabecalho_fixo(
+        leitura, [largura_topico, 100], aba_ativa=False)
+
+    # o Excel guarda o intervalo do filtro num nome oculto; sem ele, avisa que vai reparar
+    livro = partes["xl/workbook.xml"]
+    if "<definedNames" in livro or "</sheets>" not in livro:
+        raise _XlsxInesperado("workbook")
+    if "<bookViews" not in livro:
+        livro = livro.replace("<sheets>", '<bookViews><workbookView activeTab="0"/></bookViews><sheets>', 1)
+    aba = aba_dados.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("'", "''")
+    livro = livro.replace("</sheets>", (
+        '</sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'
+        f"'{aba}'!$A$1:${colunas[-1]}${len(linhas) + 1}</definedName></definedNames>"), 1)
+    partes["xl/workbook.xml"] = livro
+
+    provisorio = os.path.splitext(caminho)[0] + "_formatando.xlsx"
+    try:
+        with zipfile.ZipFile(provisorio, "w", zipfile.ZIP_DEFLATED) as saida:
+            for nome in nomes:
+                saida.writestr(nome, partes[nome].encode("utf-8"))
+        fonte = ogr.Open(provisorio)
+        lidas = fonte.GetLayer(0).GetFeatureCount() if fonte is not None else -1
+        fonte = None  # noqa: F841 -- solta o arquivo antes de substituir
+        if lidas != len(linhas):
+            raise _XlsxInesperado("ogr")
+        os.replace(provisorio, caminho)
+    finally:
+        if os.path.exists(provisorio):
+            os.remove(provisorio)
+
+
+def save_coverage_table(relatorio, output_path, feedback=None, twi_calculado=None):
+    """Grava <base>_cobertura.xlsx (ou .csv, sem o driver XLSX) e devolve o caminho.
+
+    Devolve None se nao houver o que gravar ou se a gravacao falhar: a tabela
+    nunca derruba as zonas e os mapas, que ja estao calculados.
+    """
+    cabecalho, linhas = coverage_table(relatorio)
+    if not linhas:
+        return None
+    base, _ = os.path.splitext(output_path)
+    driver = ogr.GetDriverByName("XLSX")
+    caminho = f"{base}_cobertura.xlsx"
+    if driver is None:
+        driver = ogr.GetDriverByName("CSV")
+        caminho = f"{base}_cobertura.csv"
+        if feedback:
+            feedback.pushInfo(t("msg_tabela_csv"))
+    if driver is None:
+        return None
+    if os.path.exists(caminho):
+        try:
+            os.remove(caminho)
+            if os.path.exists(caminho + "t"):          # o .csvt do CSV
+                os.remove(caminho + "t")
+        except OSError:
+            # aberta no Excel ou no QGIS: grava ao lado, com aviso
+            caminho = available_output_path(caminho)
+            if feedback:
+                feedback.pushWarning(t("msg_tabela_bloqueada", path=caminho))
+    notas = coverage_notes(relatorio, twi_calculado) if driver.GetName() != "CSV" else None
+    try:
+        _gravar_tabela(driver, caminho, cabecalho, linhas, notas)
+    except Exception as erro:  # noqa: BLE001 -- qualquer falha vira aviso, nunca erro do algoritmo
+        if feedback:
+            feedback.pushWarning(t("msg_tabela_falhou", error=erro))
+        return None
+    if not os.path.exists(caminho):
+        if feedback:
+            feedback.pushWarning(t("msg_tabela_falhou", error=caminho))
+        return None
+    if notas:
+        try:
+            _formatar_xlsx(caminho, cabecalho, linhas, notas, _nome_de_planilha(t("tab_folha_dados")))
+        except Exception as erro:  # noqa: BLE001 -- so a aparencia: o arquivo do GDAL continua valido
+            _LOG.debug("tabela de cobertura gravada sem formatacao: %r", erro)
+    if feedback:
+        feedback.pushInfo(t("msg_tabela_salva", path=caminho))
+    return caminho
 
 
 def estimate_pixel_area_m2(transform, shape, proj):
@@ -4080,6 +4454,7 @@ class TopotrailAlgorithm(QgsProcessingAlgorithm):
     WORKING_CELL_M = "WORKING_CELL_M"
     OUTPUT_ALTERNATIVES = "OUTPUT_ALTERNATIVES"
     OUTPUT_SLACK = "OUTPUT_SLACK"
+    OUTPUT_COVERAGE = "OUTPUT_COVERAGE"
 
     # Recolhidos em "Parametros avancados" no dialogo do Processing: sao ajustes
     # de especialista, com padrao que serve a maioria dos estudos.
@@ -4531,6 +4906,7 @@ class TopotrailAlgorithm(QgsProcessingAlgorithm):
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_DEBUG_LOG, self.tr("alg_o_log")))
         self.addOutput(QgsProcessingOutputVectorLayer(self.OUTPUT_ALTERNATIVES, self.tr("alg_o_alternatives")))
         self.addOutput(QgsProcessingOutputRasterLayer(self.OUTPUT_SLACK, self.tr("alg_o_slack")))
+        self.addOutput(QgsProcessingOutputFile(self.OUTPUT_COVERAGE, self.tr("alg_o_coverage")))
         avancado = _flag_avancado()
         definicao_de = getattr(self, "parameterDefinition", None)
         for key in (self.ADVANCED if avancado is not None and definicao_de else ()):
@@ -4911,9 +5287,9 @@ class TopotrailAlgorithm(QgsProcessingAlgorithm):
                 dem_data.shape,
                 transform,
                 [
-                    ("Declividade", slope_data, slope_transform),
-                    ("Curvatura horizontal", curvh_data, curvh_transform),
-                    ("Curvatura vertical", curvv_data, curvv_transform),
+                    (t("msg_nome_declividade"), slope_data, slope_transform),
+                    (t("msg_nome_curvh"), curvh_data, curvh_transform),
+                    (t("msg_nome_curvv"), curvv_data, curvv_transform),
                 ],
                 feedback,
             )
@@ -5344,6 +5720,7 @@ class TopotrailAlgorithm(QgsProcessingAlgorithm):
                     travessias=file_diagnostics(crossings_path) if crossings_path else None,
                 )
         gdf = None
+        coverage_path = None
         if generate_zones:
             if walkability_zones:
                 binary_result = build_walkability_mask(zone_constraint_mask, feedback)
@@ -5393,6 +5770,13 @@ class TopotrailAlgorithm(QgsProcessingAlgorithm):
                                                and not walkability_zones))
             if frase and feedback:
                 (feedback.pushWarning if aviso else feedback.pushInfo)(frase)
+            coverage_path = save_coverage_table(representatividade, output_path, feedback,
+                                                twi_calculado=twi_data is not None)
+            if coverage_path:
+                append_diagnostic_log(
+                    debug_log_path, "tabela_cobertura_salva",
+                    formato=os.path.splitext(coverage_path)[1].lstrip(".").upper(),
+                    arquivo=file_diagnostics(coverage_path))
             gdf = vectorize_binary_raster(binary_result, transform, proj, feedback)
             append_diagnostic_log(
                 debug_log_path,
@@ -5421,6 +5805,8 @@ class TopotrailAlgorithm(QgsProcessingAlgorithm):
             append_diagnostic_log(debug_log_path, "vetor_zonas_salvo", arquivo=file_diagnostics(vector_path))
         elif generate_zones and feedback:
             feedback.pushWarning(t("msg_nenhuma_zona"))
+        if coverage_path:
+            result[self.OUTPUT_COVERAGE] = coverage_path
         if route_path:
             result[self.OUTPUT_ROUTE] = route_path
         if corridor_path:

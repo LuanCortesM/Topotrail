@@ -60,7 +60,7 @@ and the labels change; nothing else does.
 
 ## What you should get
 
-Eight files in `saida/`, which are the seven products plus the diagnostic log:
+Nine files in `saida/`, which are the eight products plus the diagnostic log:
 
 | Output key | File |
 |---|---|
@@ -71,6 +71,7 @@ Eight files in `saida/`, which are the seven products plus the diagnostic log:
 | `OUTPUT_ROUTE` | `exemplo_rota.gpkg` |
 | `OUTPUT_CORRIDOR` | `exemplo_corredor.gpkg` |
 | `OUTPUT_CROSSINGS` | `exemplo_travessias.gpkg` |
+| `OUTPUT_COVERAGE` | `exemplo_cobertura.xlsx` (topographic coverage of the zones) |
 | `OUTPUT_DEBUG_LOG` | `exemplo_diagnostico_topotrail.log` |
 
 ### The numbers to check

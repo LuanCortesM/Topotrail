@@ -1,5 +1,5 @@
 ---
-title: 'TopoTrail: a QGIS plugin for DEM-based topographic suitability and least-cost route planning'
+title: 'TopoTrail: a QGIS plugin for terrain-based field survey planning and topographic coverage assessment'
 tags:
   - QGIS
   - Python
@@ -27,11 +27,12 @@ allow? `TopoTrail` is a QGIS plugin that answers that question from a single
 Digital Elevation Model (DEM). It derives slope, tangential and profile
 curvature, terrain ruggedness, a topographic wetness index and the drainage
 network itself; combines them into a continuous topographic suitability surface
-by weighted multicriteria analysis; and returns seven coordinated products: the
+by weighted multicriteria analysis; and returns eight coordinated products: the
 suitability raster and its complement as relative topographic risk; a
 trafficability map in five absolute slope classes, whose legend is written into
 the GeoTIFF in the language of the run; potential access zones as polygons with
-area; a least-cost route between an origin and one or more declared
+area, with a table of how well they cover the bands of elevation, north/south
+aspect and topographic wetness index; a least-cost route between an origin and one or more declared
 destinations, costed as walking time through Tobler's anisotropic hiking
 function [@tobler1993]; a metric corridor around that route; and the watercourse
 crossings the route makes, each one listed with its contributing area and

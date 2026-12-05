@@ -30,7 +30,7 @@ topograficamente, a declividade, a curvatura ou o comportamento de limiar
 naquela célula forem desfavoráveis. Isso é uma diferença entre adequabilidade
 topográfica e caminhabilidade observada, e não automaticamente um defeito.
 
-## Os sete produtos
+## Os oito produtos
 
 | Produto | O que é |
 |---|---|
@@ -38,6 +38,7 @@ topográfica e caminhabilidade observada, e não automaticamente um defeito.
 | Risco topográfico relativo | Raster contínuo de 0 a 1, indicador próprio — **não** é `1 − S`. |
 | Classes de transitabilidade | Cinco classes absolutas de declividade, com legenda escrita. |
 | Zonas de acesso potencial | Polígonos acima de um limiar de adequabilidade, com área. |
+| Cobertura topográfica das zonas | Tabela de quanto as zonas cobrem a altitude, a face norte/sul e o TWI da área analisada. |
 | Rota sugerida | Linha de menor custo entre a origem e um ou mais destinos. |
 | Corredor de acesso | Buffer métrico em torno da rota. |
 | Travessias de cursos d'água | Um ponto por travessia que a rota faz, graduada e com aviso. |
@@ -186,7 +187,7 @@ Cada critério é convertido numa nota entre 0 e 1 antes de ser combinado.
 | Altitude `A` | Linear entre `ALT_MIN` e `ALT_MAX`. | **0,0** |
 | Curvatura tangencial `CH` | Proximidade de zero, ver abaixo. | 1,0 |
 | Curvatura de perfil `CV` | Proximidade de zero, ver abaixo. | 1,0 |
-| Umidade `W` | Normalização robusta do TWI, invertida — mais seco é melhor. | **0,0** |
+| Umidade topográfica (TWI) `W` | Normalização robusta do TWI, invertida — mais seco é melhor. | **0,0** |
 | Rugosidade `R` | Normalização robusta do VRM, invertida — mais liso é melhor. | **0,0** |
 | Raster adicional | Normalizado, com sentido declarado (valor alto é bom, ou ruim). | **0,0** |
 
@@ -271,10 +272,10 @@ descreve.
 Três modificadores atuam sobre a classe base, e precisam ser declarados junto de
 qualquer número extraído do mapa:
 
-* rugosidade acima do percentil 90 da cena (`ROUGHNESS_PERCENTILE`) rebaixa a
-  célula uma classe;
-* umidade acima do percentil 95 (`WETNESS_PERCENTILE`) rebaixa a célula uma
-  classe;
+* rugosidade acima do percentil 90 da cena (`ROUGHNESS_PERCENTILE`) sobe a
+  célula uma classe de dificuldade;
+* TWI acima do percentil 95 (`WETNESS_PERCENTILE`) sobe a célula uma
+  classe de dificuldade;
 * célula bloqueada por restrição vai diretamente para a classe 5.
 
 Os dois primeiros nunca criam classe 5 — terreno rugoso ou encharcado é pior de
@@ -318,6 +319,15 @@ menores que `MIN_PATCH_AREA_HA` são descartados. O padrão (−1) é automátic
   outras; nas UCs grandes dá as mesmas zonas que os 50 ha.
 
 Para fixar a área mínima, digite um valor; 0 desliga o filtro.
+
+**Cobertura das zonas.** Para altitude (`REPRESENTATIVENESS_BINS` = 10 faixas
+de mesma largura na amplitude analisada), face norte/sul e TWI (decis da área
+analisada), cada faixa recebe a parcela da área analisada, a parcela das
+células das zonas e a razão entre as duas. Faixa com menos de 0,5% da área não
+é avaliada (`REPRESENTATIVENESS_MIN_AREA_SHARE`); faixa avaliada está coberta
+quando a razão é 0,2 ou mais (`REPRESENTATIVENESS_MIN_RATIO`). A situação é
+decidida com os valores sem arredondar, e cada variável é avaliada sozinha.
+Mede só o relevo, não a amostragem, o acesso ou o hábitat.
 
 ## Superfície de custo, rota e corredor
 
@@ -513,8 +523,8 @@ de qualquer resultado tirado do plugin.
 | `MAX_OPTIMISED_WAYPOINTS` | 8 | Teto da otimização exata de ordem de visita. |
 | `DETOUR_WARN_RATIO` / `DETOUR_WARN_MIN_M` | 1,25 / 500 m | Quando se avisa que a rota contorna terreno acima da declividade máxima. Calibrado em 101 trilhas reais. |
 | `DEFAULT_SLOPE_BREAKS` (`transitability.py`) | 20, 35, 60, 100 % | Os quatro limiares de transitabilidade. |
-| `ROUGHNESS_PERCENTILE` (`transitability.py`) | 90,0 | Rugosidade acima da qual a célula é rebaixada uma classe. |
-| `WETNESS_PERCENTILE` (`transitability.py`) | 95,0 | Umidade acima da qual a célula é rebaixada uma classe. |
+| `ROUGHNESS_PERCENTILE` (`transitability.py`) | 90,0 | Rugosidade acima da qual a célula sobe uma classe de dificuldade. |
+| `WETNESS_PERCENTILE` (`transitability.py`) | 95,0 | TWI acima do qual a célula sobe uma classe de dificuldade. |
 | `COARSE_CELL_WARNING_M` (`transitability.py`) | 60,0 | Tamanho de célula acima do qual a classificação recebe aviso. |
 | `SATURATION_WARNING_FRACTION` / `MIN_SCORE_AMPLITUDE` | 0,40 / 0,05 | Quando o plugin avisa que o modelo deixou de discriminar. |
 | `NEAREST_VALID_CELL_RADIUS` / `NEAREST_VALID_CELL_WARN_M` | 30 células / 100,0 m | Quanto um extremo de rota pode ser deslocado até célula válida, e quando isso é avisado. |

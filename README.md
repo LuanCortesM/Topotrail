@@ -8,25 +8,30 @@
   <img alt="QGIS 3.22+" src="https://img.shields.io/badge/QGIS-3.22%2B-589632">
 </p>
 
-**A QGIS plugin for preliminary planning of trails, access routes and field
-movement in natural and protected areas — from a single DEM.**
+**A QGIS plugin for terrain-based field survey planning and topographic
+coverage assessment, from a single DEM.**
 
 Give TopoTrail a Digital Elevation Model and it derives slope, curvatures,
-ruggedness, wetness and the drainage network itself, then produces seven
-products in one run:
+ruggedness, the topographic wetness index and the drainage network itself,
+then produces in one run:
 
+- **potential access zones** as polygons, with area;
+- a **topographic coverage table** showing how well the zones cover the bands
+  of elevation, north/south aspect and topographic wetness index of the area;
 - a continuous **topographic suitability** raster and its complement, a
   **relative topographic risk** raster;
 - a **transitability map** in five absolute, field-meaningful slope classes,
   with the legend written into the GeoTIFF;
-- **potential access zones** as polygons, with area;
 - a **suggested route** between an origin and a destination — optionally
   through several intermediate destinations, in the order you give or in the
-  exact optimal order — costed as **walking time** (Tobler's anisotropic hiking
-  function, validated against 224 km of field GPS tracks);
+  exact optimal order — costed as **walking time** (Tobler's hiking function);
 - an **access corridor** around that route;
 - the **watercourse crossings** the route makes, one point each with the size
   of the stream and a field-check warning.
+
+Walking time uses the on-path form of Tobler's hiking function. As implemented,
+its typical error against time-stamped GPS traces from 31 regions was about 30%
+on trails; off-trail times remain untested.
 
 Version 1.x installs with nothing to `pip install`, runs on QGIS 3.22 through
 QGIS 4, and works anywhere: the working CRS is chosen automatically, the
@@ -203,7 +208,8 @@ time, accumulated ascent and number of watercourse crossings.
 | Continuous topographic suitability | `…_adequabilidade.tif` | 0–1 per cell |
 | Relative topographic risk | `…_risco_topografico.tif` | 0–1 per cell |
 | Transitability classes | `…_transitabilidade.tif` | 5 classes, legend and colours written into the file, in the active language |
-| Potential access zones | `….gpkg` / `.shp` / `.kml` | polygons with `area_m2`, `area_ha`; the log says how much of the area's altitude, aspect and wetness they cover |
+| Potential access zones | `….gpkg` / `.shp` / `.kml` | polygons with `area_m2`, `area_ha` |
+| Topographic coverage of the zones | `…_cobertura.xlsx` | one row per band of elevation, north/south aspect and topographic wetness index (TWI): share of the area, share of the zones, ratio, status (covered, below minimum, no zones, not assessed); a second sheet, "How to read", summarises each variable and explains the criteria. Relief only: it says nothing about sampling, access or habitat |
 | Suggested route | `…_rota.gpkg` | `compr_m`, `tempo_h` (Tobler), `tempo_campo_h` (field pace), altitudes, number of legs |
 | Access corridor | `…_corredor.gpkg` | buffer of the route, in metres |
 | Watercourse crossings | `…_travessias.gpkg` | one point per event — a crossing, or a stretch where the route runs alongside a watercourse (`tipo`) — with basin area, class, length (`extensao_m`) and a warning |
@@ -728,6 +734,9 @@ The full, per-version changelog lives in [`metadata.txt`](metadata.txt) and is
 what the QGIS plugin repository shows; [`CHANGELOG.md`](CHANGELOG.md) lists each
 change of 1.4.0 onwards on its own line. In short:
 
+- **1.6.0** — New product: the topographic coverage table of the access
+  zones (`…_cobertura.xlsx`), band by band for elevation, north/south aspect
+  and topographic wetness index, written next to the other products.
 - **1.5.5** — Progress messages, warnings and errors follow the chosen
   language (they were in Portuguese only), with each language's number
   separators.

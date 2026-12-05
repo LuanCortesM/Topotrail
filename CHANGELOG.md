@@ -4,6 +4,28 @@ Mudanças relevantes do TopoTrail. Formato
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.6.0] - 2026-12-05
+
+### Adicionado
+
+- **Tabela de cobertura topográfica das zonas.** Quando as zonas são geradas, o plugin grava `<saída>_cobertura.xlsx` ao lado dos outros produtos; a janela do plugin a carrega no projeto como tabela (sem mapa).
+  - Para altitude (faixas de mesma largura), face norte/sul e índice topográfico de umidade (TWI) (decis da área analisada), uma linha por faixa: limites, parcela da área analisada, parcela das zonas, razão entre as duas (gravada com quatro casas; a planilha mostra duas) e situação — coberta (razão de 0,2 ou mais), abaixo do mínimo (há zona, mas a razão fica abaixo de 0,2), sem zonas ou não avaliada (faixa com menos de 0,5% da área). É o mesmo critério que a frase do andamento já usava desde a 1.5.0.
+  - Uma segunda aba, "Como ler", traz um resumo por variável, a finalidade, como usar a tabela, os critérios e o que ela não diz: ela mede só o relevo, não a amostragem, o acesso nem os habitats, e cada variável é avaliada sozinha. Sem a drenagem e sem peso no critério de umidade não há TWI, e uma nota a mais diz por que essas linhas faltam.
+  - Cabeçalhos e textos no idioma escolhido; os números ficam como números. Sem o driver XLSX do GDAL, sai em CSV (UTF-8 com BOM e `.csvt`). Com o arquivo anterior aberto em outro programa, a tabela nova é gravada ao lado, com aviso. Uma falha ao gravar vira aviso e não afeta os outros produtos.
+  - O arquivo abre pronto para ler no Excel e no LibreOffice: largura das colunas pelo texto, cabeçalho em negrito e fixo, filtro, casas decimais fixas e quebra de linha na aba "Como ler".
+  - Na janela, nenhuma opção nova: o cartão das zonas e o resumo do passo 4 citam a tabela, a dica do cartão diz o que ela não mede, e a mensagem final diz onde abri-la.
+  - No Processing, saída `OUTPUT_COVERAGE`. No registro técnico, o evento `representatividade_das_zonas` ganha a situação e a razão de cada faixa, e há um evento novo, `tabela_cobertura_salva`.
+
+### Mudado
+
+- Descrição, About, tags, README e "Sobre" passam a apresentar o plugin para o planejamento de levantamentos de campo e a avaliação da cobertura topográfica. Sai o "validated against 224 km" do README; entra o erro típico medido do tempo de caminhada (cerca de 30% em trilha, em 31 regiões; fora de trilha não testado).
+- A frase do andamento fala em faixas cobertas, como a tabela ("Faixas do relevo da área analisada cobertas pelas zonas: …"). O critério não mudou.
+- O índice de umidade passa a se chamar índice topográfico de umidade (TWI), como no SAGA, no TauDEM e no Whitebox; na janela, "Umidade topográfica (TWI)".
+- As mensagens da transitabilidade dizem que as células subiram uma classe de dificuldade (antes, que foram rebaixadas).
+- Revisão das traduções em espanhol, francês, japonês e chinês, na janela e nas mensagens. Os nomes da declividade e das curvaturas citados nas mensagens saem no idioma escolhido.
+- Dois rótulos traduzidos que ficam gravados nos produtos mudam com essa revisão: em japonês, a classe das travessias (campo `classe`); em francês, os nomes das classes de transitabilidade gravados no raster (espaço antes de %, meia-risca entre os limites).
+- Fora isso, os produtos não mudam: na regressão dos 37 cenários, no QGIS 4.0 e no 3.40, rotas, zonas, corredores, travessias e rasters saem com a mesma geometria, os mesmos valores e os mesmos atributos da 1.5.5.
+
 ## [1.5.5] - 2026-10-27
 
 ### Corrigido

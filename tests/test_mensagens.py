@@ -47,6 +47,11 @@ def _mensagens_do_catalogo(code):
     return {k: v for k, v in _load(code).items() if k.startswith("msg_")}
 
 
+def _formataveis(code):
+    """As mensagens e os textos da tabela de cobertura: todos passam pelo mesmo formatador."""
+    return {k: v for k, v in _load(code).items() if k.startswith(("msg_", "tab_"))}
+
+
 def _chaves_usadas():
     usadas = set()
     for arquivo in PROCESSING.glob("*.py"):
@@ -89,7 +94,7 @@ def test_nenhuma_mensagem_sobra_no_catalogo():
 @pytest.mark.parametrize("code", ["pt", "es", "fr", "ja", "zh"])
 def test_marcadores_e_formatos_iguais_aos_do_ingles(code):
     """`{pct:.1f}` que vire `{pct}` ou `{pct:.1}` so estoura naquele idioma; `{n}` a mais tambem."""
-    ingles, traducao = _mensagens_do_catalogo("en"), _mensagens_do_catalogo(code)
+    ingles, traducao = _formataveis("en"), _formataveis(code)
     assert set(ingles) == set(traducao)
     for chave, texto in ingles.items():
         assert _marcadores(traducao[chave]) == _marcadores(texto), (code, chave)
@@ -102,7 +107,7 @@ def test_marcadores_e_formatos_iguais_aos_do_ingles(code):
 def test_toda_mensagem_formata_com_valores_de_exemplo(code):
     mensagens = _mensagens()
     formatador = mensagens._Formatador(code)
-    for chave, texto in _mensagens_do_catalogo(code).items():
+    for chave, texto in _formataveis(code).items():
         valores = {}
         for nome, spec in re.findall(r"\{(\w+)(?::([^}]*))?\}", texto):
             if spec.endswith("s"):
@@ -179,3 +184,17 @@ def test_o_algoritmo_fala_no_idioma_da_janela():
     inicio = fonte.index("    def processAlgorithm(")
     corpo = fonte[inicio:fonte.index("    def _run_algorithm(", inicio)]
     assert "mensagens.definir_idioma(_algorithm_language())" in corpo
+
+
+def test_os_nomes_das_camadas_tambem_vem_do_catalogo():
+    """Nome de camada que entra numa mensagem traduzida precisa vir traduzido (msg_nome_*).
+
+    A 1.5.5 ainda passava "Declividade" e as duas curvaturas em portugues para a
+    conferencia de alinhamento dos rasters: a frase saia em frances com o nome
+    em portugues dentro.
+    """
+    fonte = (PROCESSING / "algorithm.py").read_text(encoding="utf-8")
+    for nome in ('"Declividade"', '"Curvatura horizontal"', '"Curvatura vertical"', '"Altitude / MDE"',
+                 '"Altitude"', '"Criterio adicional"', '"ponto inicial"', '"ponto final"'):
+        assert nome not in fonte, nome
+

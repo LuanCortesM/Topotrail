@@ -27,7 +27,7 @@ def _parametros(saida, **extras):
 
 
 @pytest.mark.parametrize("idioma", ["pt", "en", "es", "fr", "ja", "zh"])
-def test_o_calculo_fala_o_idioma_escolhido(executar, plugin, idioma, tmp_path):
+def test_o_calculo_fala_o_idioma_escolhido(executar, plugin, ogr, idioma, tmp_path):
     from qgis.core import QgsSettings
 
     QgsSettings().setValue("TopoTrail/language", idioma)
@@ -41,6 +41,17 @@ def test_o_calculo_fala_o_idioma_escolhido(executar, plugin, idioma, tmp_path):
     for chave in ("msg_rota_salva", "msg_param_titulo"):
         inicio = plugin.mensagens.texto(chave, idioma).split("{")[0].strip()
         assert any(inicio in linha for linha in linhas), (idioma, chave, inicio)
+    # a tabela de cobertura: cabecalhos, textos e notas no idioma pedido
+    fonte = ogr.Open(resultado["OUTPUT_COVERAGE"])
+    dados, notas = fonte.GetLayer(0), fonte.GetLayer(1)
+    definicao = dados.GetLayerDefn()
+    campos = [definicao.GetFieldDefn(i).GetName() for i in range(definicao.GetFieldCount())]
+    assert campos == [plugin.mensagens.texto(k, idioma) for k, _ in plugin._TABELA_COLUNAS], idioma
+    textos = [str(f.GetField(i)) for f in dados for i in (0, 7)] + [str(f.GetField(i)) for f in notas
+                                                                     for i in (0, 1)]
+    fonte = None
+    assert plugin.mensagens.texto("tab_sit_coberta", idioma) in textos
+    linhas += campos + textos
     if idioma != "pt":
         restos = [linha for linha in linhas if any(palavra in linha for palavra in SO_EM_PORTUGUES)]
         assert not restos, (idioma, restos[:5])
